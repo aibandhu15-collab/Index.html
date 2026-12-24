@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent"
+    android:layout_height="match_parent" android:orientation="vertical" android:padding="12dp">
+    <TextView android:id="@+id/pad" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"
+        android:background="?attr/colorSurfaceVariant" android:gravity="center"
+        android:text="Drag to move\nTap to click, hold to right-click\nTwo fingers to scroll" android:textColor="?attr/colorOnSurfaceVariant" />
+    <HorizontalScrollView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp">
+        <LinearLayout android:id="@+id/keys" android:layout_width="wrap_content" android:layout_height="wrap_content" />
+    </HorizontalScrollView>
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content">
+        <EditText android:id="@+id/text" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+            android:hint="Type here, then Send" android:imeOptions="actionSend" android:importantForAutofill="no" android:inputType="text" />
+        <Button android:id="@+id/send" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Send" />
+    </LinearLayout>
+</LinearLayout>

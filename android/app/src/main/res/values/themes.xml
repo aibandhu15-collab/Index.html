@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="brand">#1F5C4D</color>
+    <style name="AppTheme" parent="Theme.Material3.DynamicColors.DayNight">
+        <item name="colorPrimary">@color/brand_primary</item>
+        <item name="colorOnPrimary">@color/brand_on_primary</item>
+    </style>
+    <color name="brand_primary">#1F5C4D</color>
+    <color name="brand_on_primary">#FFFFFF</color>
+</resources>
