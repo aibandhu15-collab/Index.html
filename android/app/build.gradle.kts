@@ -10,8 +10,8 @@ android {
         applicationId = "app.laptopunlock"
         minSdk = 26
         targetSdk = 34 // 35 forces edge-to-edge layouts
-        versionCode = 3
-        versionName = "1.2"
+        versionCode = 4
+        versionName = "1.3"
     }
     buildFeatures { viewBinding = true }
     compileOptions {

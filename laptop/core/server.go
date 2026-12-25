@@ -50,6 +50,7 @@ type Platform interface {
 	Unlock() error
 	Power(action string) error // lock, sleep, restart, shutdown
 	Open([]Target) error
+	Close(name string) error
 	Input(Input) error
 	RunRoutine(Routine) bool
 }
@@ -117,7 +118,7 @@ type command struct {
 	Targets []Target `json:"targets"`
 	Input   *Input   `json:"input"`
 
-	// task.start and task.answer
+	// close, task.start and task.answer
 	Text     string `json:"text"`
 	Task     int    `json:"task"`
 	Question string `json:"question"`
@@ -130,7 +131,7 @@ func (s *Server) needsBiometric(action string) bool {
 	switch action {
 	case "unlock", "routine.save":
 		return true
-	case "open", "routine.run":
+	case "open", "close", "routine.run":
 		return s.Platform.Status().Locked
 	}
 	return false
@@ -207,6 +208,11 @@ func (s *Server) command(r *http.Request, body []byte) (any, error) {
 			}
 		}
 		return ok, s.Platform.Open(c.Targets)
+	case "close":
+		if strings.TrimSpace(c.Text) == "" || len(c.Text) > 200 {
+			return nil, apiError{400, "nothing to close"}
+		}
+		return ok, s.Platform.Close(c.Text)
 	case "input":
 		if c.Input == nil || len(c.Input.Text) > 4000 {
 			return nil, apiError{400, "bad input"}

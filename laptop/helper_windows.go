@@ -53,6 +53,12 @@ func helper(verb string) error {
 			}
 		}
 		return sc.Err()
+	case "close":
+		b, err := io.ReadAll(io.LimitReader(os.Stdin, 1000))
+		if err != nil {
+			return err
+		}
+		return closeNamed(string(b))
 	case "agent":
 		return screenHelper(os.Stdin, os.Stdout)
 	}

@@ -16,10 +16,7 @@ const serviceArg = "service"
 
 func main() {
 	if len(os.Args) == 3 && os.Args[1] == "helper" {
-		if err := helper(os.Args[2]); err != nil {
-			os.Exit(1)
-		}
-		return
+		os.Exit(exitCode(helper(os.Args[2])))
 	}
 	if len(os.Args) == 2 && os.Args[1] == serviceArg {
 		if err := svc.Run(serviceName, newService()); err != nil {

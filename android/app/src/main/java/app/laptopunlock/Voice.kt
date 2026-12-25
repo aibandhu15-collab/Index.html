@@ -5,6 +5,7 @@ import java.net.URLEncoder
 /** One thing to do on the laptop, understood from speech. */
 sealed interface Step {
     data class Open(val what: List<String>) : Step
+    data class Close(val what: List<String>) : Step
     data class Power(val action: String) : Step
     data class Key(val key: String, val times: Int = 1) : Step
     data class Type(val text: String) : Step
@@ -26,7 +27,7 @@ private val keys = mapOf(
     "tab|press tab" to Step.Key("tab"),
     "copy|copy this" to Step.Key("copy"),
     "paste|paste this" to Step.Key("paste"),
-    "close|close window|close this|close the window|close this window|band karo" to Step.Key("closewindow"),
+    "close|close it|close that|close this app|close the app|close window|close this|close the window|close this window|band karo" to Step.Key("closewindow"),
     "switch window|next window|change window" to Step.Key("alttab"),
     "start menu|open start menu" to Step.Key("win"),
     "show desktop|minimize everything|minimise everything" to Step.Key("showdesktop"),
@@ -43,7 +44,7 @@ private val keys = mapOf(
     "shutdown|shut down|shut down laptop|shut down my laptop|shut down the laptop|shutdown laptop|turn off laptop|turn off the laptop" to Step.Power("shutdown"),
 ).flatMap { (names, step) -> names.split("|").map { it to step } }.toMap()
 
-private const val VERBS = "open|start|launch|type|write|search|google|play|pause|press|close|lock|unlock|scroll|run|mute|volume|take|copy|paste|refresh"
+private const val VERBS = "open|start|launch|type|write|search|google|play|pause|press|closed?|exit|quit|lock|unlock|scroll|run|mute|volume|take|copy|paste|refresh"
 private val next = Regex("""\s*(?:,|\band then\b|\bthen\b|\band\b)\s*(?=(?:$VERBS)\b)""", RegexOption.IGNORE_CASE)
 private fun rx(p: String) = Regex(p, RegexOption.IGNORE_CASE)
 private val typing = rx("""^(?:type|write)\s+(.+)$""")
@@ -51,6 +52,11 @@ private val youtube = listOf(rx("""^(?:search|play|find)\s+(?:for\s+)?(.+?)\s+(?
 private val web = rx("""^(?:search|google)\s+(?:(?:on\s+)?google\s+)?(?:for\s+)?(.+?)(?:\s+on\s+google)?$""")
 private val routine = listOf(rx("""^(?:run|start)\s+(?:the\s+|my\s+)?(.+?)\s+routine$"""), rx("""^run\s+(.+)$"""))
 private val opening = listOf(rx("""^(?:open|start|launch)\s+(.+)$"""), rx("""^(.+?)\s+(?:kholo|khol do|chalu karo|open karo)$"""))
+
+// "clothes" and "closed" are how speech recognition often hears "close".
+private val closing = listOf(rx("""^(?:closed?|clothes|exit|quit|stop)\s+(.+)$"""), rx("""^(.+?)\s+(?:band karo|band kar do|close karo|close kar do)$"""))
+
+private fun names(s: String) = s.split(rx("""\s*,\s*|\s+and\s+""")).map { it.replace(rx("^(?:the|my|a) "), "") }.filter { it.isNotBlank() }
 
 private fun url(prefix: String, q: String) = Step.Open(listOf(prefix + URLEncoder.encode(q, "UTF-8")))
 
@@ -60,9 +66,8 @@ private fun step(s: String): Step? {
     youtube.firstNotNullOfOrNull { it.find(s) }?.let { return url("https://www.youtube.com/results?search_query=", it.groupValues[1]) }
     web.find(s)?.let { return url("https://www.google.com/search?q=", it.groupValues[1]) }
     routine.firstNotNullOfOrNull { it.find(s) }?.let { return Step.Routine(it.groupValues[1]) }
-    opening.firstNotNullOfOrNull { it.find(s) }?.let { m ->
-        return Step.Open(m.groupValues[1].split(rx("""\s*,\s*|\s+and\s+""")).map { it.replace(rx("^(?:the|my|a) "), "") }.filter { it.isNotBlank() })
-    }
+    closing.firstNotNullOfOrNull { it.find(s) }?.let { return Step.Close(names(it.groupValues[1])) }
+    opening.firstNotNullOfOrNull { it.find(s) }?.let { return Step.Open(names(it.groupValues[1])) }
     // A short name on its own, such as "calculator", means open it.
     return if (s.split(" ").size <= 2) Step.Open(listOf(s)) else null
 }
@@ -86,6 +91,7 @@ fun understand(speech: String): List<Step>? {
  */
 fun simple(heard: String, steps: List<Step>): Boolean {
     if (Regex("""\b(?:write|reply|send|email)\b""", RegexOption.IGNORE_CASE).containsMatchIn(heard)) return false
+    if (steps.any { s -> s is Step.Close && s.what.any { it.split(" ").size > 3 } }) return false
     return steps.filterIsInstance<Step.Open>().flatMap { it.what }.all { w ->
         if (w.startsWith("https://")) steps.size == 1 else w.split(" ").size <= 3
     }

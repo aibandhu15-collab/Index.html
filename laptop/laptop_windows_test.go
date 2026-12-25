@@ -222,10 +222,7 @@ func TestAIKeyIsEncrypted(t *testing.T) {
 // The service starts this same program as its helper.
 func TestMain(m *testing.M) {
 	if len(os.Args) == 3 && os.Args[1] == "helper" {
-		if helper(os.Args[2]) != nil {
-			os.Exit(1)
-		}
-		os.Exit(0)
+		os.Exit(exitCode(helper(os.Args[2])))
 	}
 	os.Exit(m.Run())
 }
@@ -267,5 +264,42 @@ func TestServiceDrivesDesktop(t *testing.T) {
 	start := time.Now()
 	if _, err := d.Do(ctx, core.Act{Op: "hold", Text: "shift", Millis: 5000}); err == nil || time.Since(start) > 2*time.Second {
 		t.Error("stopping took", time.Since(start), err)
+	}
+}
+
+func TestCloseByName(t *testing.T) {
+	if err := closeNamed("notepad"); err != notOpen {
+		t.Fatal("before opening:", err)
+	}
+	s := &service{}
+	if err := s.Open([]core.Target{{Kind: "app", Value: "notepad"}}); err != nil {
+		t.Skip("no signed-in session to test in: ", err)
+	}
+	isOpen := func() bool { _, ws := appWindows(); p, _ := core.ToClose("notepad", ws); return len(p) > 0 }
+	if !waitUntil(8*time.Second, isOpen) {
+		t.Fatal("notepad did not open")
+	}
+	if err := s.Close("notepad"); err != nil {
+		t.Fatal(err)
+	}
+	if isOpen() {
+		t.Error("reported closed but is open")
+	}
+	if err := s.Close("notepad"); err == nil || !strings.Contains(err.Error(), "could not find") {
+		t.Error(err)
+	}
+	// Unsaved work: it asks, and we say so.
+	s.Open([]core.Target{{Kind: "app", Value: "notepad"}})
+	waitUntil(8*time.Second, isOpen)
+	time.Sleep(time.Second)
+	sendInput(core.Input{Text: "unsaved"})
+	time.Sleep(500 * time.Millisecond)
+	if err := s.Close("notepad"); err == nil || !strings.Contains(err.Error(), "save") {
+		t.Error("unsaved:", err)
+	}
+	pressKeys(keys["right"]) // No
+	pressKeys(keys["enter"])
+	if !waitUntil(3*time.Second, func() bool { return !isOpen() }) {
+		runHidden("taskkill.exe", "/F", "/IM", "notepad.exe")
 	}
 }

@@ -34,6 +34,16 @@ class ProtocolTest {
             "Calculator" to open("Calculator"),
             "search for cheap flights to Delhi" to open("https://www.google.com/search?q=cheap+flights+to+Delhi"),
             "play Arijit Singh songs on YouTube" to open("https://www.youtube.com/results?search_query=Arijit+Singh+songs"),
+            "Close camera" to listOf(Step.Close(listOf("camera"))),
+            "close the camera." to listOf(Step.Close(listOf("camera"))),
+            "clothes camera" to listOf(Step.Close(listOf("camera"))),
+            "close Notepad and Chrome" to listOf(Step.Close(listOf("Notepad", "Chrome"))),
+            "camera band karo" to listOf(Step.Close(listOf("camera"))),
+            "close camera and open notepad" to listOf(Step.Close(listOf("camera")), Step.Open(listOf("notepad"))),
+            "open camera and then close it" to listOf(Step.Open(listOf("camera")), Step.Key("closewindow")),
+            "close" to listOf(Step.Key("closewindow")),
+            "close tab" to listOf(Step.Key("closetab")),
+            "stop music" to listOf(Step.Key("playpause")),
             "Volume up" to listOf(Step.Key("volup", 5)),
             "lock my laptop" to listOf(Step.Power("lock")),
             "Shut down" to listOf(Step.Power("shutdown")),
@@ -47,10 +57,10 @@ class ProtocolTest {
     }
 
     @Test fun sendsOnlyRealSentencesToTheAI() {
-        for (s in listOf("open file manager", "open chrome and youtube", "open notepad and type hello", "search for train times", "volume up", "play old songs on youtube"))
+        for (s in listOf("open file manager", "open chrome and youtube", "close camera", "close file manager", "open notepad and type hello", "search for train times", "volume up", "play old songs on youtube"))
             assertTrue(s, simple(s, understand(s)!!))
         for (s in listOf("search for train times and write them in notepad", "open whatsapp and send message to Rahul", "write a letter to my boss",
-            "open the email from my bank yesterday", "search for shoes and open the first one")) assertFalse(s, understand(s)?.let { simple(s, it) } ?: false)
+            "open the email from my bank yesterday", "close everything except the browser", "search for shoes and open the first one")) assertFalse(s, understand(s)?.let { simple(s, it) } ?: false)
         assertEquals(listOf(true, false, null, null), listOf("Yes.", "nahi", "yes but change the name", "maybe").map { yesOrNo(it) })
     }
 }

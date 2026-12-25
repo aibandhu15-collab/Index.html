@@ -29,6 +29,7 @@ func (f *fake) Status() Status            { return Status{Name: "lap", SignedIn:
 func (f *fake) Unlock() error             { f.calls = append(f.calls, "unlock"); return nil }
 func (f *fake) Power(a string) error      { f.calls = append(f.calls, a); return nil }
 func (f *fake) Open(t []Target) error     { f.calls = append(f.calls, "open "+t[0].Value); return nil }
+func (f *fake) Close(n string) error      { f.calls = append(f.calls, "close "+n); return nil }
 func (f *fake) Input(Input) error         { f.calls = append(f.calls, "input"); return nil }
 func (f *fake) RunRoutine(r Routine) bool { f.calls = append(f.calls, "run "+r.Name); return f.in }
 

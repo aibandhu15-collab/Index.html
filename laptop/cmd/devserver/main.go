@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"context"
 	"crypto/tls"
+	"errors"
 	"fmt"
 	"io"
 	"log"
@@ -31,7 +32,13 @@ func (p *pretend) Power(a string) error {
 	log.Print("power ", a)
 	return nil
 }
-func (p *pretend) Open(t []core.Target) error     { log.Print("open ", t); return nil }
+func (p *pretend) Open(t []core.Target) error { log.Print("open ", t); return nil }
+func (p *pretend) Close(n string) error {
+	if n != "camera" {
+		return errors.New("not open")
+	}
+	return nil
+}
 func (p *pretend) Input(i core.Input) error       { log.Printf("input %+v", i); return nil }
 func (p *pretend) RunRoutine(r core.Routine) bool { log.Print("run ", r.Name); return true }
 

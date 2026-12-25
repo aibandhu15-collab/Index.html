@@ -16,7 +16,8 @@ Your PIN and password keep working as before, so you always have another way in.
   Your pages load *behind* the lock screen, so the laptop stays protected until you arrive and unlock it.
 - **Remote control.** Lock, sleep, restart, shut down, open something, touchpad, keyboard, volume.
 - **Voice.** Tap *Speak a command* and say, for example, "open file manager", "open Chrome and YouTube", "search for train times",
-  "play old songs on YouTube", "open notepad and type hello", "volume up", "take a screenshot", "lock laptop", "run morning routine".
+  "play old songs on YouTube", "open notepad and type hello", "close camera", "volume up", "take a screenshot", "lock laptop", "run morning routine".
+  "Close" works like the X button: programs can still ask to save. For a website, it closes the tab that is showing.
   These quick commands are free and instant. Speech is recognised by the phone's own service (usually Google), which may need internet.
 
 - **AI assistant** (optional, paid, needs internet). Say a whole task, such as "find trains from Pune to Delhi tomorrow and

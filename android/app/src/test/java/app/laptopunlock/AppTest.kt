@@ -119,6 +119,10 @@ class AppTest {
         shot(edit, "3-routine")
         shot(Robolectric.buildActivity(TouchpadActivity::class.java).setup().get(), "4-touchpad")
 
+        runBlocking {
+            laptop.command("close", JSONObject().put("text", "camera"))
+            assertEquals("not open", runCatching { laptop.command("close", JSONObject().put("text", "excel")) }.exceptionOrNull()?.message)
+        }
         val task = Robolectric.buildActivity(TaskActivity::class.java).setup().get()
         fun text(id: Int) = task.findViewById<TextView>(id).text.toString()
         runBlocking { laptop.command("task.start", JSONObject().put("text", "email Asha that I am late")) }

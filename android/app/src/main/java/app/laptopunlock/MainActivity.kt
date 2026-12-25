@@ -170,11 +170,27 @@ class MainActivity : BaseActivity() {
     private fun openNow() = act {
         val line = ui.open.text.toString().trim()
         if (line.isEmpty()) return@act
+        (understand(line)?.singleOrNull() as? Step.Close)?.let {
+            if (close(it.what)) {
+                ui.open.text = null
+                say("Closed")
+            }
+            return@act
+        }
         val t = targets(listOf(line))
         if (allowed("Open on laptop", "open", JSONObject().put("targets", t))) {
             ui.open.text = null
             say("Opened")
         }
+    }
+
+    private suspend fun close(what: List<String>): Boolean {
+        for (w in what) try {
+            if (!allowed("Close on laptop", "close", JSONObject().put("text", w))) return false
+        } catch (e: LaptopError) {
+            throw if (e.code == 400) LaptopError("Update Laptop Unlock on the laptop first. This version cannot close things by name.") else e
+        }
+        return true
     }
 
     private fun targets(what: List<String>) = JSONArray(what.map { JSONObject().put("kind", targetKind(it)).put("value", it) })
@@ -208,6 +224,7 @@ class MainActivity : BaseActivity() {
                     if (!ai || i > 0 || e.code != 422) throw e
                     return@act askAI(heard) // not a program after all
                 }
+                is Step.Close -> if (!close(s.what)) return@act
                 is Step.Routine -> {
                     val all = JSONArray(laptop.command("routine.list"))
                     val r = (0 until all.length()).map { all.getJSONObject(it) }.firstOrNull { it.getString("name").equals(s.name, true) }
