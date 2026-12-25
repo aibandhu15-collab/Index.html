@@ -2,6 +2,8 @@ package app.laptopunlock
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ProtocolTest {
@@ -42,5 +44,13 @@ class ProtocolTest {
         )
         for ((said, want) in cases) assertEquals(said, want, understand(said))
         for (s in listOf("", "what is the weather like today")) assertNull(s, understand(s))
+    }
+
+    @Test fun sendsOnlyRealSentencesToTheAI() {
+        for (s in listOf("open file manager", "open chrome and youtube", "open notepad and type hello", "search for train times", "volume up", "play old songs on youtube"))
+            assertTrue(s, simple(s, understand(s)!!))
+        for (s in listOf("search for train times and write them in notepad", "open whatsapp and send message to Rahul", "write a letter to my boss",
+            "open the email from my bank yesterday", "search for shoes and open the first one")) assertFalse(s, understand(s)?.let { simple(s, it) } ?: false)
+        assertEquals(listOf(true, false, null, null), listOf("Yes.", "nahi", "yes but change the name", "maybe").map { yesOrNo(it) })
     }
 }

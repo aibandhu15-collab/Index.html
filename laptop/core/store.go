@@ -192,3 +192,5 @@ func (s *Store) Identity() (tls.Certificate, string, error) {
 	}
 	return load()
 }
+
+func base64Std(b []byte) string { return base64.StdEncoding.EncodeToString(b) }

@@ -79,3 +79,21 @@ fun understand(speech: String): List<Step>? {
         rest = rest.substring((cut ?: return out).range.last + 1)
     }
 }
+
+/**
+ * Whether the quick commands surely cover what was said. Otherwise it goes to
+ * the AI assistant, which is slower and costs money but understands sentences.
+ */
+fun simple(heard: String, steps: List<Step>): Boolean {
+    if (Regex("""\b(?:write|reply|send|email)\b""", RegexOption.IGNORE_CASE).containsMatchIn(heard)) return false
+    return steps.filterIsInstance<Step.Open>().flatMap { it.what }.all { w ->
+        if (w.startsWith("https://")) steps.size == 1 else w.split(" ").size <= 3
+    }
+}
+
+/** A spoken yes or no; null if it was anything else. */
+fun yesOrNo(heard: String): Boolean? = when (heard.trim().trimEnd('.', '!').lowercase()) {
+    "yes", "yes please", "yeah", "haan", "haan ji", "ha", "ji haan" -> true
+    "no", "nope", "no thanks", "nahi", "nahin", "mat karo", "stop", "cancel" -> false
+    else -> null
+}

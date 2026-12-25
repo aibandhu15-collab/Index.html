@@ -1,7 +1,7 @@
 # Laptop Unlock
 
 Unlock and control a Windows laptop from your Android phone, and have your work open and waiting in the morning.
-The phone and laptop talk directly to each other. No internet, account or cloud server is involved.
+The phone and laptop talk directly to each other. No internet, account or cloud server is involved, unless you switch on the optional AI assistant.
 
 **Status:** new. The lock-screen part has been tested in a simulator, not yet on a real Windows lock screen.
 Your PIN and password keep working as before, so you always have another way in.
@@ -17,7 +17,25 @@ Your PIN and password keep working as before, so you always have another way in.
 - **Remote control.** Lock, sleep, restart, shut down, open something, touchpad, keyboard, volume.
 - **Voice.** Tap *Speak a command* and say, for example, "open file manager", "open Chrome and YouTube", "search for train times",
   "play old songs on YouTube", "open notepad and type hello", "volume up", "take a screenshot", "lock laptop", "run morning routine".
-  It knows a fixed set of commands. Speech is recognised by the phone's own service (usually Google), which may need internet.
+  These quick commands are free and instant. Speech is recognised by the phone's own service (usually Google), which may need internet.
+
+- **AI assistant** (optional, paid, needs internet). Say a whole task, such as "find trains from Pune to Delhi tomorrow and
+  write them in Notepad". Claude looks at the screen and works the mouse and keyboard, while the phone shows each step,
+  its questions, the rough cost and a Stop button.
+
+## AI assistant
+
+It is off until you switch it on: *Laptop Unlock > AI assistant* on the laptop, with an API key from platform.claude.com.
+
+- **It sends pictures of the whole screen to Anthropic** while it works, which may keep them for 30 days. Close private things first.
+- **You pay per task.** Set a monthly spending limit on platform.claude.com. A task stops by itself once its estimated cost
+  passes $1, or after 20 minutes or 50 rounds.
+- **It can make mistakes or be tricked by text on a page.** It is instructed to ask before it sends, buys, deletes or installs,
+  and never to type passwords or use banking sites. Those are instructions, not guarantees, so watch it.
+- Enforced by the program: no typing or clicking in command windows and registry tools, no Win+R, and administrator
+  prompts stay out of reach.
+- **Stop it** with *Stop* on the phone or Windows+L on the laptop. If the phone goes out of reach, the task carries on.
+- The key is stored encrypted on the laptop, readable only by Windows itself and administrators.
 
 ## Set up
 

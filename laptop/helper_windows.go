@@ -53,6 +53,8 @@ func helper(verb string) error {
 			}
 		}
 		return sc.Err()
+	case "agent":
+		return screenHelper(os.Stdin, os.Stdout)
 	}
 	return errors.New("unknown helper")
 }
@@ -200,6 +202,10 @@ func pressKeys(vks []uint16) {
 func clamp(v int) int32 { return int32(max(-2000, min(2000, v))) }
 
 func sendInput(i core.Input) {
+	if i.Release {
+		letGo()
+		return
+	}
 	if i.DX != 0 || i.DY != 0 {
 		mouse(clamp(i.DX), clamp(i.DY), 0, 0x1)
 	}

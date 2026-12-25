@@ -79,7 +79,7 @@ class AppTest {
         val end = System.currentTimeMillis() + 15000
         while (!ok()) {
             assertTrue("timed out: $what", System.currentTimeMillis() < end)
-            shadowOf(Looper.getMainLooper()).idle()
+            shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(50)) // the clock only moves when told to
             Thread.sleep(20)
         }
     }
@@ -118,6 +118,18 @@ class AppTest {
         assertEquals("07:30", edit.findViewById<TextView>(R.id.time).text.toString())
         shot(edit, "3-routine")
         shot(Robolectric.buildActivity(TouchpadActivity::class.java).setup().get(), "4-touchpad")
+
+        val task = Robolectric.buildActivity(TaskActivity::class.java).setup().get()
+        fun text(id: Int) = task.findViewById<TextView>(id).text.toString()
+        runBlocking { laptop.command("task.start", JSONObject().put("text", "email Asha that I am late")) }
+        waitFor("the AI asks") { text(R.id.question) == "Send the email to Asha?" && task.findViewById<View>(R.id.yes).isShown }
+        shot(task, "5-ask")
+        // As if the 30 minutes had just started; the JVM has no fingerprint sensor.
+        BaseActivity::class.java.getDeclaredField("gateOpenUntil").apply { isAccessible = true }.setLong(null, Long.MAX_VALUE)
+        task.findViewById<View>(R.id.yes).performClick()
+        waitFor("the AI finishes") { text(R.id.result) == "Sent the email to Asha." }
+        assertFalse(task.findViewById<View>(R.id.stop).isShown)
+        shot(task, "6-done")
 
         server!!.destroy()
         server!!.waitFor()

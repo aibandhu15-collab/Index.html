@@ -103,7 +103,7 @@ func (s *service) start(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	srv := &core.Server{Store: s.store, Platform: s, Changed: s.reschedule, Log: log.Printf}
+	srv := &core.Server{Store: s.store, Platform: s, Agent: s.newAgent(), Changed: s.reschedule, Log: log.Printf}
 	h := srv.HTTPServer(cert)
 	go func() {
 		if err := h.ServeTLS(ln, "", ""); ctx.Err() == nil {
@@ -205,7 +205,8 @@ func (s *service) Status() core.Status {
 	name, _ := os.Hostname()
 	in, locked := sessionState()
 	_, err := os.Stat(filepath.Join(s.store.Dir, credFile))
-	st := core.Status{Name: name, SignedIn: in, Locked: locked, PasswordStored: err == nil, MACs: []string{}}
+	_, noKey := os.Stat(filepath.Join(s.store.Dir, aiFile))
+	st := core.Status{AI: noKey == nil, Name: name, SignedIn: in, Locked: locked, PasswordStored: err == nil, MACs: []string{}}
 	ifs, _ := net.Interfaces()
 	for _, i := range ifs {
 		if len(i.HardwareAddr) == 6 && i.Flags&net.FlagLoopback == 0 && i.Flags&net.FlagUp != 0 {

@@ -84,6 +84,11 @@ func sessionToken(system bool) (windows.Token, error) {
 // launch starts "<this exe> helper <verb>" on the visible desktop: as the
 // signed-in user, or as SYSTEM on the lock screen.
 func launch(system bool, verb string) (*os.File, windows.Handle, error) {
+	return launchTo(system, verb, 0)
+}
+
+// launchTo also gives the helper somewhere to write its answers.
+func launchTo(system bool, verb string, stdout windows.Handle) (*os.File, windows.Handle, error) {
 	tok, err := sessionToken(system)
 	if err != nil {
 		return nil, 0, err
@@ -105,16 +110,22 @@ func launch(system bool, verb string) (*os.File, windows.Handle, error) {
 	defer r.Close()
 	stdin := windows.Handle(r.Fd())
 	fail := func(err error) (*os.File, windows.Handle, error) { w.Close(); return nil, 0, err }
-	if err := windows.SetHandleInformation(stdin, windows.HANDLE_FLAG_INHERIT, windows.HANDLE_FLAG_INHERIT); err != nil {
-		return fail(err)
+	give := []windows.Handle{stdin}
+	if stdout != 0 {
+		give = append(give, stdout)
 	}
-	// Hand over this one handle only, not every inheritable handle we own.
+	for _, h := range give {
+		if err := windows.SetHandleInformation(h, windows.HANDLE_FLAG_INHERIT, windows.HANDLE_FLAG_INHERIT); err != nil {
+			return fail(err)
+		}
+	}
+	// Hand over these handles only, not every inheritable handle we own.
 	attrs, err := windows.NewProcThreadAttributeList(1)
 	if err != nil {
 		return fail(err)
 	}
 	defer attrs.Delete()
-	if err := attrs.Update(windows.PROC_THREAD_ATTRIBUTE_HANDLE_LIST, unsafe.Pointer(&stdin), unsafe.Sizeof(stdin)); err != nil {
+	if err := attrs.Update(windows.PROC_THREAD_ATTRIBUTE_HANDLE_LIST, unsafe.Pointer(&give[0]), uintptr(len(give))*unsafe.Sizeof(stdin)); err != nil {
 		return fail(err)
 	}
 	desk := `winsta0\default`
@@ -125,7 +136,7 @@ func launch(system bool, verb string) (*os.File, windows.Handle, error) {
 	si.Cb = uint32(unsafe.Sizeof(si))
 	si.Desktop, _ = windows.UTF16PtrFromString(desk)
 	si.Flags = windows.STARTF_USESTDHANDLES
-	si.StdInput = stdin
+	si.StdInput, si.StdOutput = stdin, stdout
 	cmd, err := windows.UTF16PtrFromString(windows.ComposeCommandLine([]string{exe, "helper", verb}))
 	if err != nil {
 		return fail(err)

@@ -1,7 +1,11 @@
 package app.laptopunlock
 
+import android.content.ActivityNotFoundException
+import android.content.Intent
 import android.os.SystemClock
 import android.security.keystore.KeyPermanentlyInvalidatedException
+import android.speech.RecognizerIntent
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.biometric.BiometricManager.Authenticators.BIOMETRIC_STRONG
 import androidx.biometric.BiometricManager.Authenticators.BIOMETRIC_WEAK
@@ -20,6 +24,29 @@ import kotlin.coroutines.resume
 
 abstract class BaseActivity : AppCompatActivity() {
     protected val laptop by lazy { Laptop.get(this) }
+    protected var comingBack = false // from the speech screen
+
+    private val speech = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
+        comingBack = false
+        r.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()?.let { heard(it) }
+    }
+
+    protected open fun heard(text: String) {}
+
+    /** Opens the phone's own speech screen. Indian English also copes with Hindi words in Latin letters. */
+    protected fun listen(hint: String) {
+        comingBack = true
+        val i = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+            .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            .putExtra(RecognizerIntent.EXTRA_LANGUAGE, "en-IN")
+            .putExtra(RecognizerIntent.EXTRA_PROMPT, hint)
+        try {
+            speech.launch(i)
+        } catch (_: ActivityNotFoundException) {
+            comingBack = false
+            say("This phone has no speech recognition. Install or enable the Google app.")
+        }
+    }
 
     protected fun say(text: String) =
         Snackbar.make(findViewById(android.R.id.content), text, Snackbar.LENGTH_LONG).setTextMaxLines(5).show()

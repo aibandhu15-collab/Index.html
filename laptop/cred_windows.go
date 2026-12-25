@@ -43,30 +43,45 @@ func saveCredential(s *core.Store, c credential) error {
 	if err != nil {
 		return err
 	}
+	return saveSecret(s, credFile, b)
+}
+
+func saveSecret(s *core.Store, name string, b []byte) error {
 	defer clear(b)
 	var out windows.DataBlob
 	if err := windows.CryptProtectData(blob(b), nil, nil, 0, nil,
 		windows.CRYPTPROTECT_LOCAL_MACHINE|windows.CRYPTPROTECT_UI_FORBIDDEN, &out); err != nil {
 		return err
 	}
-	return s.WriteFile(credFile, takeBlob(out))
+	return s.WriteFile(name, takeBlob(out))
 }
 
 func loadCredential(dir string) (c credential, err error) {
-	b, err := os.ReadFile(filepath.Join(dir, credFile))
-	if errors.Is(err, os.ErrNotExist) || err == nil && len(b) == 0 {
-		return c, errors.New("no Windows password saved; open Laptop Unlock on the laptop and save it")
-	}
+	p, err := loadSecret(dir, credFile)
 	if err != nil {
 		return c, err
 	}
-	var out windows.DataBlob
-	if err := windows.CryptUnprotectData(blob(b), nil, nil, 0, nil, windows.CRYPTPROTECT_UI_FORBIDDEN, &out); err != nil {
-		return c, err
+	if p == nil {
+		return c, errors.New("no Windows password saved; open Laptop Unlock on the laptop and save it")
 	}
-	p := takeBlob(out)
 	defer clear(p)
 	return c, json.Unmarshal(p, &c)
+}
+
+// loadSecret returns nil if nothing is saved.
+func loadSecret(dir, name string) ([]byte, error) {
+	b, err := os.ReadFile(filepath.Join(dir, name))
+	if errors.Is(err, os.ErrNotExist) || err == nil && len(b) == 0 {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	var out windows.DataBlob
+	if err := windows.CryptUnprotectData(blob(b), nil, nil, 0, nil, windows.CRYPTPROTECT_UI_FORBIDDEN, &out); err != nil {
+		return nil, err
+	}
+	return takeBlob(out), nil
 }
 
 // systemOnly lets nothing but SYSTEM processes (such as LogonUI) open the pipe.

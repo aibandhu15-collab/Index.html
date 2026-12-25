@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:padding="20dp">
+    <ScrollView android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1">
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
+            <TextView android:id="@+id/task" android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:textAppearance="?attr/textAppearanceTitleLarge" />
+            <TextView android:id="@+id/state" android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:layout_marginTop="4dp" android:accessibilityLiveRegion="polite" android:textAppearance="?attr/textAppearanceBodyLarge" />
+            <com.google.android.material.progressindicator.LinearProgressIndicator android:id="@+id/progress" android:visibility="gone"
+                android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp" android:indeterminate="true" />
+            <com.google.android.material.card.MaterialCardView android:id="@+id/ask" style="@style/Widget.Material3.CardView.Filled" android:visibility="gone"
+                android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="16dp">
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:padding="16dp">
+                    <TextView android:id="@+id/question" android:layout_width="match_parent" android:layout_height="wrap_content"
+                        android:accessibilityLiveRegion="assertive" android:textAppearance="?attr/textAppearanceTitleMedium" />
+                    <LinearLayout android:id="@+id/yesNo" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp">
+                        <Button android:id="@+id/no" style="@style/Widget.Material3.Button.OutlinedButton" android:layout_width="0dp"
+                            android:layout_height="56dp" android:layout_weight="1" android:text="No" />
+                        <Button android:id="@+id/yes" android:layout_width="0dp" android:layout_height="56dp" android:layout_marginStart="12dp"
+                            android:layout_weight="1" android:text="Yes" />
+                    </LinearLayout>
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+            <TextView android:id="@+id/result" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="16dp"
+                android:textAppearance="?attr/textAppearanceBodyLarge" android:textIsSelectable="true" android:visibility="gone" />
+            <TextView android:id="@+id/steps" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="16dp"
+                android:lineSpacingExtra="4dp" android:textAppearance="?attr/textAppearanceBodyMedium" android:textColor="?attr/colorOnSurfaceVariant" />
+            <TextView android:id="@+id/cost" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp"
+                android:textAppearance="?attr/textAppearanceBodySmall" android:textColor="?attr/colorOnSurfaceVariant" android:visibility="gone" />
+        </LinearLayout>
+    </ScrollView>
+    <Button android:id="@+id/stop" android:layout_width="match_parent" android:layout_height="72dp" android:backgroundTint="?attr/colorError"
+        android:text="Stop" android:textColor="?attr/colorOnError" android:textSize="18sp" android:visibility="gone" />
+    <Button android:id="@+id/speak" android:layout_width="match_parent" android:layout_height="64dp" android:text="Speak"
+        app:icon="@android:drawable/ic_btn_speak_now" />
+    <com.google.android.material.textfield.TextInputLayout android:id="@+id/box" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:hint="What should the laptop do?" app:endIconContentDescription="Send" app:endIconDrawable="@android:drawable/ic_menu_send"
+        app:endIconMode="custom">
+        <com.google.android.material.textfield.TextInputEditText android:id="@+id/text" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:imeOptions="actionGo" android:inputType="textCapSentences" />
+    </com.google.android.material.textfield.TextInputLayout>
+</LinearLayout>

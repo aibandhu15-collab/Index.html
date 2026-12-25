@@ -10,6 +10,7 @@ import (
 	"crypto/x509"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -39,7 +40,8 @@ type phone struct {
 
 func setup(t *testing.T) (*Store, *fake, *phone) {
 	st, f := &Store{Dir: t.TempDir()}, &fake{in: true}
-	s := &Server{Store: st, Platform: f, Changed: func() {}, Log: t.Logf}
+	s := &Server{Store: st, Platform: f, Changed: func() {}, Log: t.Logf,
+		Agent: &Agent{Key: func() (string, error) { return "", errors.New("no key") }}}
 	h := httptest.NewServer(s.Handler())
 	t.Cleanup(h.Close)
 	a, _ := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)

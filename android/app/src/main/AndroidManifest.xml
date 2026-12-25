@@ -21,6 +21,8 @@
             </intent-filter>
         </activity>
         <activity android:name=".RoutineActivity" android:label="Routine" android:parentActivityName=".MainActivity" />
+        <activity android:name=".TaskActivity" android:label="AI assistant" android:parentActivityName=".MainActivity"
+            android:windowSoftInputMode="adjustResize" />
         <activity android:name=".TouchpadActivity" android:label="Touchpad" android:parentActivityName=".MainActivity"
             android:windowSoftInputMode="adjustResize" />
         <activity android:name="com.journeyapps.barcodescanner.CaptureActivity"

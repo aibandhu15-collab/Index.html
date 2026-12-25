@@ -2,11 +2,14 @@ package main
 
 import (
 	"bufio"
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"crypto/tls"
 	"encoding/hex"
+	"encoding/json"
 	"fmt"
+	"image/jpeg"
 	"io"
 	"net/http"
 	"os"
@@ -135,5 +138,134 @@ func TestOpenReportsMissingPrograms(t *testing.T) {
 	}
 	if err := openTargets(openJob{Targets: []core.Target{{Kind: "app", Value: "open command prompt"}}}); err != nil {
 		t.Error(err)
+	}
+}
+
+func TestScreenHelper(t *testing.T) {
+	ask := func(a core.Act) core.ActResult {
+		t.Helper()
+		b, _ := json.Marshal(a)
+		var out bytes.Buffer
+		if err := screenHelper(bytes.NewReader(append(b, '\n')), &out); err != nil {
+			t.Fatal(err)
+		}
+		var r core.ActResult
+		if err := json.Unmarshal(out.Bytes(), &r); err != nil {
+			t.Fatal(err, out.String())
+		}
+		return r
+	}
+	s := screenNow()
+	r := ask(core.Act{Op: "screenshot"})
+	img, err := jpeg.Decode(bytes.NewReader(r.JPEG))
+	if err != nil || img.Bounds().Dx() != s.shotW || img.Bounds().Dy() != s.shotH {
+		t.Fatal(r.Error, err, s)
+	}
+	at := &core.Point{X: s.shotW / 2, Y: s.shotH / 3}
+	if r := ask(core.Act{Op: "move", At: at}); r.Error != "" {
+		t.Fatal(r.Error)
+	}
+	var x, y int
+	if fmt.Sscanf(ask(core.Act{Op: "cursor"}).Text, "X=%d, Y=%d", &x, &y); x < at.X-2 || x > at.X+2 || y < at.Y-2 || y > at.Y+2 {
+		t.Error("mouse went to", x, y, "not", *at)
+	}
+	if r := ask(core.Act{Op: "zoom", At: &core.Point{X: 10, Y: 10}, To: &core.Point{X: 60, Y: 40}}); len(r.JPEG) == 0 {
+		t.Error(r.Error)
+	}
+	if ask(core.Act{Op: "click", At: &core.Point{X: s.shotW + 50, Y: 1}, Button: "left", Count: 1}).Error == "" {
+		t.Error("clicked outside the screen")
+	}
+}
+
+func TestScaling(t *testing.T) {
+	w, h := fit(1920, 1080)
+	s := screenSize{1920, 1080, w, h}
+	if w != 1366 || h != 768 {
+		t.Error(w, h)
+	}
+	if x, y, err := s.real(core.Point{X: 683, Y: 384}); err != nil || x != 960 || y != 540 {
+		t.Error(x, y, err)
+	}
+	if x, y, err := s.real(core.Point{X: 1366, Y: 768}); err != nil || x != 1919 || y != 1079 {
+		t.Error(x, y, err)
+	}
+}
+
+func TestChords(t *testing.T) {
+	for in, want := range map[string]string{"Return": "[13]", "ctrl+s": "[17 83]", "alt+Tab": "[18 9]", "ctrl+shift+Escape": "[17 16 27]", "super": "[91]",
+		"F5": "[116]", "Page_Down": "[34]", "ctrl++": "[17 187]", "super+d": "[91 68]"} {
+		if got, err := chord(in); err != nil || fmt.Sprint(got) != want {
+			t.Error(in, got, err)
+		}
+	}
+	for _, bad := range []string{"", "super+r", "win+x", "super+l", "hello", "F99"} {
+		if got, err := chord(bad); err == nil {
+			t.Error("allowed", bad, got)
+		}
+	}
+}
+
+func TestAIKeyIsEncrypted(t *testing.T) {
+	st := &core.Store{Dir: t.TempDir()}
+	if b, err := loadSecret(st.Dir, aiFile); b != nil || err != nil {
+		t.Fatal(b, err)
+	}
+	if err := saveSecret(st, aiFile, []byte("sk-ant-test")); err != nil {
+		t.Fatal(err)
+	}
+	raw, _ := os.ReadFile(st.Dir + "/" + aiFile)
+	if b, err := loadSecret(st.Dir, aiFile); err != nil || string(b) != "sk-ant-test" || strings.Contains(string(raw), "sk-ant") {
+		t.Fatal(string(b), err)
+	}
+}
+
+// The service starts this same program as its helper.
+func TestMain(m *testing.M) {
+	if len(os.Args) == 3 && os.Args[1] == "helper" {
+		if helper(os.Args[2]) != nil {
+			os.Exit(1)
+		}
+		os.Exit(0)
+	}
+	os.Exit(m.Run())
+}
+
+func TestServiceDrivesDesktop(t *testing.T) {
+	s := newService()
+	d, err := s.newDesktop()
+	if err != nil {
+		t.Skip("no signed-in session to test in: ", err)
+	}
+	defer d.Close()
+	d.away = func() bool { return false } // Wine cannot tell
+	do := func(a core.Act) core.ActResult {
+		t.Helper()
+		r, err := d.Do(context.Background(), a)
+		if err != nil || r.Error != "" {
+			t.Fatal(a, err, r.Error)
+		}
+		return r
+	}
+	np := exec.Command("notepad.exe")
+	if err := np.Start(); err != nil {
+		t.Fatal(err)
+	}
+	defer np.Process.Kill()
+	time.Sleep(3 * time.Second)
+	do(core.Act{Op: "type", Text: "Namaste from the AI: नमस्ते ₹50\nsecond line"})
+	do(core.Act{Op: "key", Text: "ctrl+a", Count: 1})
+	time.Sleep(500 * time.Millisecond)
+	r := do(core.Act{Op: "screenshot"})
+	if len(r.JPEG) == 0 {
+		t.Fatal("no picture")
+	}
+	if p := os.Getenv("SHOT"); p != "" {
+		os.WriteFile(p, r.JPEG, 0o644)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	time.AfterFunc(200*time.Millisecond, cancel)
+	start := time.Now()
+	if _, err := d.Do(ctx, core.Act{Op: "hold", Text: "shift", Millis: 5000}); err == nil || time.Since(start) > 2*time.Second {
+		t.Error("stopping took", time.Since(start), err)
 	}
 }

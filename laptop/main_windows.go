@@ -68,6 +68,7 @@ func menu() {
 				{"Save my Windows password again (after changing it)", savePassword},
 				{"Update or repair this installation", install},
 				{"Uninstall", uninstall},
+				{"AI assistant: set up or switch off", setupAI},
 			}
 		}
 		for i, it := range items {

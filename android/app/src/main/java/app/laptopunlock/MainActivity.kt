@@ -1,13 +1,10 @@
 package app.laptopunlock
 
-import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.os.Bundle
-import android.speech.RecognizerIntent
 import android.view.Menu
 import android.view.MenuItem
 import android.view.inputmethod.EditorInfo
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.view.isVisible
 import androidx.lifecycle.withResumed
 import app.laptopunlock.databinding.ActivityMainBinding
@@ -28,12 +25,7 @@ class MainActivity : BaseActivity() {
     private var refresh: Job? = null
     private var offerUnlock = false
     private var busy = false
-    private var comingBack = false // from the speech screen
-
-    private val speech = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
-        comingBack = false
-        r.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()?.let { obey(it) }
-    }
+    private var ai = false
 
     private val scanner = registerForActivityResult(ScanContract()) { r ->
         val text = r.contents ?: return@registerForActivityResult
@@ -60,7 +52,8 @@ class MainActivity : BaseActivity() {
             confirm("Shut down the laptop? The phone cannot switch it back on, and routines will not run.", "Shut down") { power("shutdown", "Shutting down") }
         }
         ui.touchpad.setOnClickListener { act { if (gate()) startActivity(Intent(this, TouchpadActivity::class.java)) } }
-        ui.voice.setOnClickListener { listen() }
+        ui.voice.setOnClickListener { listen(if (ai) "Tell the laptop what to do" else "Say: open file manager") }
+        ui.assistant.setOnClickListener { act { if (gate()) startActivity(Intent(this, TaskActivity::class.java)) } }
         ui.openBox.setEndIconOnClickListener { openNow() }
         ui.open.setOnEditorActionListener { _, id, _ -> (id == EditorInfo.IME_ACTION_GO).also { if (it) openNow() } }
         ui.addRoutine.setOnClickListener { startActivity(Intent(this, RoutineActivity::class.java)) }
@@ -112,7 +105,7 @@ class MainActivity : BaseActivity() {
     private fun setReachable(on: Boolean, text: String) {
         ui.state.text = text
         ui.wake.isVisible = !on
-        listOf(ui.unlock, ui.unlockFace, ui.lock, ui.sleep, ui.restart, ui.shutdown, ui.touchpad, ui.voice, ui.openBox, ui.addRoutine).forEach { it.isEnabled = on }
+        listOf(ui.unlock, ui.unlockFace, ui.lock, ui.sleep, ui.restart, ui.shutdown, ui.touchpad, ui.voice, ui.assistant, ui.openBox, ui.addRoutine).forEach { it.isEnabled = on }
     }
 
     private fun startRefresh() {
@@ -142,6 +135,8 @@ class MainActivity : BaseActivity() {
             locked -> "Locked"
             else -> "Unlocked"
         })
+        ai = st.optBoolean("ai") // missing on older laptop versions
+        ui.assistant.isVisible = ai
         ui.unlock.isEnabled = locked
         ui.unlockFace.isEnabled = locked
         ui.unlockFace.isVisible = laptop.allowFace
@@ -184,23 +179,19 @@ class MainActivity : BaseActivity() {
 
     private fun targets(what: List<String>) = JSONArray(what.map { JSONObject().put("kind", targetKind(it)).put("value", it) })
 
-    private fun listen() {
-        comingBack = true
-        // The phone's own speech screen. Indian English also copes with Hindi words in Latin letters.
-        val i = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
-            .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-            .putExtra(RecognizerIntent.EXTRA_LANGUAGE, "en-IN")
-            .putExtra(RecognizerIntent.EXTRA_PROMPT, "Say: open file manager")
-        try {
-            speech.launch(i)
-        } catch (_: ActivityNotFoundException) {
-            say("This phone has no speech recognition. Install or enable the Google app.")
-        }
+    override fun heard(text: String) {
+        obey(text)
+    }
+
+    private suspend fun askAI(task: String) {
+        if (gate()) startActivity(Intent(this, TaskActivity::class.java).putExtra("task", task))
     }
 
     private fun obey(heard: String) = act {
         lifecycle.withResumed {} // a fingerprint prompt cannot appear earlier
-        val steps = understand(heard) ?: throw LaptopError("I heard \u201C$heard\u201D, but I don't know how to do that.")
+        val steps = understand(heard)
+        if (ai && (steps == null || !simple(heard, steps))) return@act askAI(heard)
+        if (steps == null) throw LaptopError("I heard \u201C$heard\u201D, but I don't know how to do that. The AI assistant could: switch it on in Laptop Unlock on the laptop.")
         say("\u201C$heard\u201D")
         for ((i, s) in steps.withIndex()) {
             if (i > 0) delay(if (steps[i - 1] is Step.Open) 2500 else 400) // let a window come up before typing into it
@@ -211,7 +202,12 @@ class MainActivity : BaseActivity() {
                     "shutdown" -> ui.shutdown.performClick()
                     else -> power(s.action, "Done").join()
                 }
-                is Step.Open -> if (!allowed("Open on laptop", "open", JSONObject().put("targets", targets(s.what)))) return@act
+                is Step.Open -> try {
+                    if (!allowed("Open on laptop", "open", JSONObject().put("targets", targets(s.what)))) return@act
+                } catch (e: LaptopError) {
+                    if (!ai || i > 0 || e.code != 422) throw e
+                    return@act askAI(heard) // not a program after all
+                }
                 is Step.Routine -> {
                     val all = JSONArray(laptop.command("routine.list"))
                     val r = (0 until all.length()).map { all.getJSONObject(it) }.firstOrNull { it.getString("name").equals(s.name, true) }

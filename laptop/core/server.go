@@ -30,6 +30,7 @@ type Status struct {
 	PasswordStored bool     `json:"passwordStored"`
 	MACs           []string `json:"macs"`
 	AllowFace      bool     `json:"allowFace"`
+	AI             bool     `json:"ai"` // the AI assistant is set up
 }
 
 type Input struct {
@@ -39,6 +40,8 @@ type Input struct {
 	Click  string `json:"click"` // left, right
 	Text   string `json:"text"`
 	Key    string `json:"key"`
+
+	Release bool `json:"release,omitempty"` // let go of every key and button
 }
 
 // Platform is what the service needs from Windows.
@@ -54,6 +57,7 @@ type Platform interface {
 type Server struct {
 	Store    *Store
 	Platform Platform
+	Agent    *Agent
 	Changed  func() // routines changed
 	Log      func(string, ...any)
 
@@ -112,6 +116,11 @@ type command struct {
 	ID      string   `json:"id"`
 	Targets []Target `json:"targets"`
 	Input   *Input   `json:"input"`
+
+	// task.start and task.answer
+	Text     string `json:"text"`
+	Task     int    `json:"task"`
+	Question string `json:"question"`
 }
 
 // needsBiometric lists what takes a fresh fingerprint or face check, not just a
@@ -175,7 +184,7 @@ func (s *Server) command(r *http.Request, body []byte) (any, error) {
 	if !biometric && s.needsBiometric(c.Action) {
 		return nil, apiError{403, "this needs your fingerprint"}
 	}
-	if c.Action != "input" && c.Action != "status" {
+	if c.Action != "input" && c.Action != "status" && c.Action != "task.status" {
 		s.Log("%s from %s", c.Action, d.Name)
 	}
 	ok := map[string]bool{"ok": true}
@@ -203,6 +212,24 @@ func (s *Server) command(r *http.Request, body []byte) (any, error) {
 			return nil, apiError{400, "bad input"}
 		}
 		return ok, s.Platform.Input(*c.Input)
+	case "task.start":
+		if st := s.Platform.Status(); !st.SignedIn || st.Locked {
+			return nil, apiError{422, "unlock the laptop first"}
+		}
+		if err := s.Agent.Start(c.Text); err != nil {
+			return nil, err
+		}
+		return s.Agent.State(), nil
+	case "task.status":
+		return s.Agent.State(), nil
+	case "task.stop":
+		s.Agent.Stop()
+		return ok, nil
+	case "task.answer":
+		if c.Text == "" || len(c.Text) > 4000 {
+			return nil, apiError{400, "bad answer"}
+		}
+		return ok, s.Agent.Answer(c.Task, c.Question, c.Text)
 	case "routine.list":
 		return s.Store.Routines()
 	case "routine.save":
