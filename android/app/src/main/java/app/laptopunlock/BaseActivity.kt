@@ -73,15 +73,30 @@ abstract class BaseActivity : AppCompatActivity() {
         return true
     }
 
-    /** Ordinary controls ask once, then stay open for a few minutes of use. */
+    /** Ordinary controls ask once, then stay open for half an hour of use. */
     protected suspend fun gate(): Boolean {
         if (SystemClock.elapsedRealtime() > gateOpenUntil && prompt("Control your laptop", BIOMETRIC_WEAK, null) == null) return false
         gateOpenUntil = SystemClock.elapsedRealtime() + GATE_MS
         return true
     }
 
+    /**
+     * Opens things and runs routines. While the laptop is unlocked the gate is
+     * enough; if it is locked, the laptop itself insists on a fresh biometric.
+     */
+    protected suspend fun allowed(title: String, action: String, args: JSONObject): Boolean {
+        if (!gate()) return false
+        try {
+            laptop.command(action, args)
+        } catch (e: LaptopError) {
+            if (e.code != 403) throw e
+            return approved(title, action, args)
+        }
+        return true
+    }
+
     companion object {
-        private const val GATE_MS = 5 * 60_000L
+        private const val GATE_MS = 30 * 60_000L
         private var gateOpenUntil = 0L
     }
 }

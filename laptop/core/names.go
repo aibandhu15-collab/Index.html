@@ -10,7 +10,7 @@ var everyday = map[string]Target{}
 
 func init() {
 	for value, names := range map[string]string{
-		"explorer":                  "file manager|file explorer|files|my files|my computer|this pc|windows explorer",
+		"explorer":                  "file|file manager|files manager|file explorer|files|my files|my computer|this pc|windows explorer",
 		"shell:Downloads":           "downloads|download folder|downloads folder",
 		"shell:Personal":            "documents|my documents|documents folder",
 		"shell:My Pictures":         "pictures|photos folder|pictures folder",

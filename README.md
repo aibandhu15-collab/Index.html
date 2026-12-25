@@ -15,6 +15,9 @@ Your PIN and password keep working as before, so you always have another way in.
 - **Routines.** At a set time, or after you sign in, open websites, programs and files. A sleeping laptop wakes for them.
   Your pages load *behind* the lock screen, so the laptop stays protected until you arrive and unlock it.
 - **Remote control.** Lock, sleep, restart, shut down, open something, touchpad, keyboard, volume.
+- **Voice.** Tap *Speak a command* and say, for example, "open file manager", "open Chrome and YouTube", "search for train times",
+  "play old songs on YouTube", "open notepad and type hello", "volume up", "take a screenshot", "lock laptop", "run morning routine".
+  It knows a fixed set of commands. Speech is recognised by the phone's own service (usually Google), which may need internet.
 
 ## Set up
 
@@ -50,6 +53,8 @@ A sleeping laptop switches its Wi-Fi off, so the phone usually cannot reach it u
 
 ## Security
 
+- Unlocking the laptop and saving routines always need a fresh fingerprint or face check. For other controls the app asks once
+  and then trusts you for 30 minutes, so do not hand your unlocked phone to others in that time.
 - The laptop unlocks only after your phone's security chip signs a one-time request. The chip refuses to sign without
   your fingerprint. Copying the network traffic does not help an attacker.
 - **Face unlock is weaker.** On most Android phones the chip does not accept a face, so the laptop has to trust the app's

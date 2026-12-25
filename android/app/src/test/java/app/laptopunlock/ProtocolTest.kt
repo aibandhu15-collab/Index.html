@@ -21,4 +21,26 @@ class ProtocolTest {
     @Test fun signsWhatTheLaptopChecks() {
         assertEquals("laptop-unlock/v1\nN\n{}", signedMessage("N", "{}".toByteArray()).decodeToString())
     }
+
+    @Test fun understandsSpeech() {
+        fun open(vararg w: String) = listOf(Step.Open(w.toList()))
+        val cases = mapOf(
+            "Open file manager" to open("file manager"),
+            "open Chrome and YouTube" to open("Chrome", "YouTube"),
+            "please open the camera." to open("camera"),
+            "chrome kholo" to open("chrome"),
+            "Calculator" to open("Calculator"),
+            "search for cheap flights to Delhi" to open("https://www.google.com/search?q=cheap+flights+to+Delhi"),
+            "play Arijit Singh songs on YouTube" to open("https://www.youtube.com/results?search_query=Arijit+Singh+songs"),
+            "Volume up" to listOf(Step.Key("volup", 5)),
+            "lock my laptop" to listOf(Step.Power("lock")),
+            "Shut down" to listOf(Step.Power("shutdown")),
+            "unlock laptop" to listOf(Step.Unlock),
+            "run morning routine" to listOf(Step.Routine("morning")),
+            "Open notepad and type hello and open the door" to listOf(Step.Open(listOf("notepad")), Step.Type("hello and open the door")),
+            "open notepad then press enter" to listOf(Step.Open(listOf("notepad")), Step.Key("enter")),
+        )
+        for ((said, want) in cases) assertEquals(said, want, understand(said))
+        for (s in listOf("", "what is the weather like today")) assertNull(s, understand(s))
+    }
 }

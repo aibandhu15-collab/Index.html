@@ -21,9 +21,10 @@ import (
 type fake struct {
 	calls []string
 	in    bool
+	open  bool // unlocked
 }
 
-func (f *fake) Status() Status            { return Status{Name: "lap", SignedIn: f.in} }
+func (f *fake) Status() Status            { return Status{Name: "lap", SignedIn: f.in, Locked: !f.open} }
 func (f *fake) Unlock() error             { f.calls = append(f.calls, "unlock"); return nil }
 func (f *fake) Power(a string) error      { f.calls = append(f.calls, a); return nil }
 func (f *fake) Open(t []Target) error     { f.calls = append(f.calls, "open "+t[0].Value); return nil }
@@ -130,6 +131,10 @@ func TestUnlockNeedsBiometricKey(t *testing.T) {
 	}
 	want(t, "device key locks", p.do("device", `{"action":"lock"}`), 200)
 	want(t, "biometric key", p.do("unlock", u), 200)
+	f.open = true
+	want(t, "device key opens while unlocked", p.do("device", `{"action":"open","targets":[{"kind":"app","value":"calc"}]}`), 200)
+	want(t, "unlock always biometric", p.do("device", u), 403)
+	want(t, "saving always biometric", p.do("device", `{"action":"routine.save","routine":{}}`), 403)
 
 	n := p.nonce()
 	want(t, "tampered body", p.send("unlock", n, `{"action":"status"}`, u), 401)

@@ -43,6 +43,9 @@
             <Button android:id="@+id/touchpad" style="@style/Widget.Material3.Button.TonalButton" android:layout_width="match_parent"
                 android:layout_height="wrap_content" android:text="Touchpad and keyboard" />
 
+            <Button android:id="@+id/voice" android:layout_width="match_parent" android:layout_height="64dp"
+                android:layout_marginTop="8dp" android:text="Speak a command" app:icon="@android:drawable/ic_btn_speak_now" />
+
             <com.google.android.material.textfield.TextInputLayout android:layout_width="match_parent"
                 android:layout_height="wrap_content" android:layout_marginTop="16dp" android:hint="Open now: chatgpt.com, notepad\u2026"
                 app:endIconContentDescription="Open on laptop" app:endIconDrawable="@android:drawable/ic_menu_send" app:endIconMode="custom"

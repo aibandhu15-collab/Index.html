@@ -114,8 +114,18 @@ type command struct {
 	Input   *Input   `json:"input"`
 }
 
-// These need a fresh fingerprint or face check, not just a paired phone.
-var needsBiometric = map[string]bool{"unlock": true, "open": true, "routine.save": true, "routine.run": true}
+// needsBiometric lists what takes a fresh fingerprint or face check, not just a
+// paired phone. Opening things is exempt while the laptop is unlocked, when the
+// touchpad could do the same anyway.
+func (s *Server) needsBiometric(action string) bool {
+	switch action {
+	case "unlock", "routine.save":
+		return true
+	case "open", "routine.run":
+		return s.Platform.Status().Locked
+	}
+	return false
+}
 
 func (s *Server) authenticate(r *http.Request, body []byte) (Device, bool, error) {
 	denied := apiError{401, "this phone is not paired with the laptop, or its key changed; pair again"}
@@ -162,7 +172,7 @@ func (s *Server) command(r *http.Request, body []byte) (any, error) {
 	if err := json.Unmarshal(body, &c); err != nil {
 		return nil, apiError{400, "bad request"}
 	}
-	if needsBiometric[c.Action] && !biometric {
+	if !biometric && s.needsBiometric(c.Action) {
 		return nil, apiError{403, "this needs your fingerprint"}
 	}
 	if c.Action != "input" && c.Action != "status" {

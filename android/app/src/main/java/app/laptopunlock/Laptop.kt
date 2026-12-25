@@ -36,7 +36,7 @@ import javax.net.ssl.SSLSocketFactory
 import javax.net.ssl.X509TrustManager
 
 /** The laptop answered and said no; the message is meant for the user. */
-class LaptopError(message: String) : Exception(message)
+class LaptopError(message: String, val code: Int = 0) : Exception(message)
 class NotReachable : IOException("Laptop not found. Is it on, and on the same Wi-Fi or this phone's hotspot?")
 
 /** Talks to the paired laptop directly over the local network. */
@@ -99,7 +99,7 @@ class Laptop private constructor(private val context: Context) {
         }
         val ok = c.responseCode == 200
         val text = (if (ok) c.inputStream else c.errorStream)?.use { it.readBytes().decodeToString() } ?: ""
-        if (!ok) throw LaptopError(runCatching { JSONObject(text).getString("error") }.getOrDefault("Laptop error ${c.responseCode}"))
+        if (!ok) throw LaptopError(runCatching { JSONObject(text).getString("error") }.getOrDefault("Laptop error ${c.responseCode}"), c.responseCode)
         return text
     }
 

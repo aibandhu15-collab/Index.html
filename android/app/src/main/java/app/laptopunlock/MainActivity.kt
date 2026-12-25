@@ -1,11 +1,15 @@
 package app.laptopunlock
 
+import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.os.Bundle
+import android.speech.RecognizerIntent
 import android.view.Menu
 import android.view.MenuItem
 import android.view.inputmethod.EditorInfo
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.view.isVisible
+import androidx.lifecycle.withResumed
 import app.laptopunlock.databinding.ActivityMainBinding
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
@@ -24,6 +28,12 @@ class MainActivity : BaseActivity() {
     private var refresh: Job? = null
     private var offerUnlock = false
     private var busy = false
+    private var comingBack = false // from the speech screen
+
+    private val speech = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
+        comingBack = false
+        r.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()?.let { obey(it) }
+    }
 
     private val scanner = registerForActivityResult(ScanContract()) { r ->
         val text = r.contents ?: return@registerForActivityResult
@@ -50,6 +60,7 @@ class MainActivity : BaseActivity() {
             confirm("Shut down the laptop? The phone cannot switch it back on, and routines will not run.", "Shut down") { power("shutdown", "Shutting down") }
         }
         ui.touchpad.setOnClickListener { act { if (gate()) startActivity(Intent(this, TouchpadActivity::class.java)) } }
+        ui.voice.setOnClickListener { listen() }
         ui.openBox.setEndIconOnClickListener { openNow() }
         ui.open.setOnEditorActionListener { _, id, _ -> (id == EditorInfo.IME_ACTION_GO).also { if (it) openNow() } }
         ui.addRoutine.setOnClickListener { startActivity(Intent(this, RoutineActivity::class.java)) }
@@ -63,7 +74,8 @@ class MainActivity : BaseActivity() {
     override fun onStop() {
         super.onStop()
         refresh?.cancel()
-        offerUnlock = !isChangingConfigurations
+        offerUnlock = !isChangingConfigurations && !comingBack
+        comingBack = false
     }
 
     override fun onCreateOptionsMenu(menu: Menu): Boolean {
@@ -100,7 +112,7 @@ class MainActivity : BaseActivity() {
     private fun setReachable(on: Boolean, text: String) {
         ui.state.text = text
         ui.wake.isVisible = !on
-        listOf(ui.unlock, ui.unlockFace, ui.lock, ui.sleep, ui.restart, ui.shutdown, ui.touchpad, ui.openBox, ui.addRoutine).forEach { it.isEnabled = on }
+        listOf(ui.unlock, ui.unlockFace, ui.lock, ui.sleep, ui.restart, ui.shutdown, ui.touchpad, ui.voice, ui.openBox, ui.addRoutine).forEach { it.isEnabled = on }
     }
 
     private fun startRefresh() {
@@ -139,10 +151,10 @@ class MainActivity : BaseActivity() {
         offerUnlock = false
     }
 
-    private fun unlock(face: Boolean) {
-        if (busy) return
+    private fun unlock(face: Boolean): Job? {
+        if (busy) return null
         busy = true
-        act {
+        return act {
             try {
                 laptop.preferFace = face
                 if (approved("Unlock laptop", "unlock", face = face)) say("Unlocked")
@@ -163,11 +175,60 @@ class MainActivity : BaseActivity() {
     private fun openNow() = act {
         val line = ui.open.text.toString().trim()
         if (line.isEmpty()) return@act
-        val t = JSONArray().put(JSONObject().put("kind", targetKind(line)).put("value", line))
-        if (approved("Open on laptop", "open", JSONObject().put("targets", t))) {
+        val t = targets(listOf(line))
+        if (allowed("Open on laptop", "open", JSONObject().put("targets", t))) {
             ui.open.text = null
             say("Opened")
         }
+    }
+
+    private fun targets(what: List<String>) = JSONArray(what.map { JSONObject().put("kind", targetKind(it)).put("value", it) })
+
+    private fun listen() {
+        comingBack = true
+        // The phone's own speech screen. Indian English also copes with Hindi words in Latin letters.
+        val i = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+            .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            .putExtra(RecognizerIntent.EXTRA_LANGUAGE, "en-IN")
+            .putExtra(RecognizerIntent.EXTRA_PROMPT, "Say: open file manager")
+        try {
+            speech.launch(i)
+        } catch (_: ActivityNotFoundException) {
+            say("This phone has no speech recognition. Install or enable the Google app.")
+        }
+    }
+
+    private fun obey(heard: String) = act {
+        lifecycle.withResumed {} // a fingerprint prompt cannot appear earlier
+        val steps = understand(heard) ?: throw LaptopError("I heard \u201C$heard\u201D, but I don't know how to do that.")
+        say("\u201C$heard\u201D")
+        for ((i, s) in steps.withIndex()) {
+            if (i > 0) delay(if (steps[i - 1] is Step.Open) 2500 else 400) // let a window come up before typing into it
+            when (s) {
+                is Step.Unlock -> { unlock(laptop.preferFace)?.join() }
+                is Step.Power -> when (s.action) {
+                    "restart" -> ui.restart.performClick()
+                    "shutdown" -> ui.shutdown.performClick()
+                    else -> power(s.action, "Done").join()
+                }
+                is Step.Open -> if (!allowed("Open on laptop", "open", JSONObject().put("targets", targets(s.what)))) return@act
+                is Step.Routine -> {
+                    val all = JSONArray(laptop.command("routine.list"))
+                    val r = (0 until all.length()).map { all.getJSONObject(it) }.firstOrNull { it.getString("name").equals(s.name, true) }
+                        ?: throw LaptopError("There is no routine called \u201C${s.name}\u201D.")
+                    if (!allowed("Run routine", "routine.run", JSONObject().put("id", r.getString("id")))) return@act
+                }
+                is Step.Key -> repeat(s.times) { if (!input(JSONObject().put("key", s.key))) return@act }
+                is Step.Type -> if (!input(JSONObject().put("text", s.text))) return@act
+                is Step.Scroll -> if (!input(JSONObject().put("scroll", s.amount))) return@act
+            }
+        }
+    }
+
+    private suspend fun input(i: JSONObject): Boolean {
+        if (!gate()) return false
+        laptop.command("input", JSONObject().put("input", i))
+        return true
     }
 
     private var shown = ""

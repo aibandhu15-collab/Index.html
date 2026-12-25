@@ -68,7 +68,7 @@ class RoutineActivity : BaseActivity() {
                 if (approved("Save routine", "routine.save", JSONObject().put("routine", r))) finish()
             }
         }
-        ui.run.setOnClickListener { act { if (approved("Run routine", "routine.run", JSONObject().put("id", id))) say("Running on the laptop") } }
+        ui.run.setOnClickListener { act { if (allowed("Run routine", "routine.run", JSONObject().put("id", id))) say("Running on the laptop") } }
         ui.delete.setOnClickListener {
             MaterialAlertDialogBuilder(this).setMessage("Delete this routine?").setNegativeButton("Cancel", null)
                 .setPositiveButton("Delete") { _, _ ->
