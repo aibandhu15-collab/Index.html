@@ -125,3 +125,15 @@ func TestInputStructSize(t *testing.T) {
 		t.Fatal(unsafe.Sizeof(mouseInput{}), unsafe.Sizeof(keyInput{}))
 	}
 }
+
+func TestOpenReportsMissingPrograms(t *testing.T) {
+	if unsafe.Sizeof(shellExecuteInfo{}) != 112 {
+		t.Fatal(unsafe.Sizeof(shellExecuteInfo{}))
+	}
+	if err := openTargets(openJob{Targets: []core.Target{{Kind: "app", Value: "no such program"}}}); err == nil {
+		t.Error("missing program reported as opened")
+	}
+	if err := openTargets(openJob{Targets: []core.Target{{Kind: "app", Value: "open command prompt"}}}); err != nil {
+		t.Error(err)
+	}
+}

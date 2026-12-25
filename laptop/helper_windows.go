@@ -57,24 +57,47 @@ func helper(verb string) error {
 	return errors.New("unknown helper")
 }
 
+// shellExecuteInfo is SHELLEXECUTEINFOW (112 bytes on 64-bit Windows).
+type shellExecuteInfo struct {
+	size, mask                uint32
+	hwnd                      uintptr
+	verb, file, params, dir   *uint16
+	show                      int32
+	inst, idList, class, hkey uintptr
+	hotKey                    uint32
+	icon, process             uintptr
+}
+
+var shellExecuteEx = windows.NewLazySystemDLL("shell32.dll").NewProc("ShellExecuteExW")
+
+// shellOpen fails quietly, with no error box on the laptop: the phone reports it.
 func shellOpen(file, args string) error {
 	f, err := windows.UTF16PtrFromString(file)
 	if err != nil {
 		return err
 	}
-	var a *uint16
+	const noAsync, noUI = 0x100, 0x400
+	i := shellExecuteInfo{mask: noAsync | noUI, file: f, show: windows.SW_SHOWNORMAL}
+	i.size = uint32(unsafe.Sizeof(i))
 	if args != "" {
-		if a, err = windows.UTF16PtrFromString(args); err != nil {
+		if i.params, err = windows.UTF16PtrFromString(args); err != nil {
 			return err
 		}
 	}
-	return windows.ShellExecute(0, nil, f, a, nil, windows.SW_SHOWNORMAL)
+	if r, _, err := shellExecuteEx.Call(uintptr(unsafe.Pointer(&i))); r == 0 {
+		return err
+	}
+	return nil
 }
 
 func openTargets(j openJob) error {
 	var urls []string
 	var first error
-	for _, t := range j.Targets {
+	runtime.LockOSThread()
+	windows.CoInitializeEx(0, windows.COINIT_APARTMENTTHREADED)
+	for i := range j.Targets {
+		j.Targets[i] = j.Targets[i].Resolve()
+		t := &j.Targets[i]
 		if err := t.Validate(); err != nil {
 			return err
 		}

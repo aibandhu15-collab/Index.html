@@ -267,3 +267,26 @@ func TestDiscoveryAnswersOnlyForItsOwnID(t *testing.T) {
 		t.Error(a)
 	}
 }
+
+func TestResolveEverydayNames(t *testing.T) {
+	for in, exp := range map[string]Target{
+		"open file manager":     {"app", "explorer"},
+		"File  Manager":         {"app", "explorer"},
+		"Open the calculator":   {"app", "calc"},
+		"open my downloads":     {"app", "shell:Downloads"},
+		"ChatGPT":               {"url", "https://chatgpt.com"},
+		"open youtube.com":      {"url", "https://youtube.com"},
+		"open notepad":          {"app", "notepad"},
+		"notepad":               {"app", "notepad"},
+		`C:\open me\Open x.txt`: {"app", `C:\open me\Open x.txt`},
+		"open plan.xlsx":        {"app", "open plan.xlsx"},
+	} {
+		got := Target{"app", in}.Resolve()
+		if got != exp {
+			t.Errorf("%q: got %v want %v", in, got, exp)
+		}
+		if err := got.Validate(); err != nil {
+			t.Errorf("%q: %v", in, err)
+		}
+	}
+}

@@ -276,7 +276,35 @@ func (s *service) open(j openJob) error {
 	return err
 }
 
-func (s *service) Open(t []core.Target) error { return s.open(openJob{Targets: t}) }
+// Open waits for the result, so the phone never claims something opened when it did not.
+func (s *service) Open(t []core.Target) error {
+	b, err := json.Marshal(openJob{Targets: t})
+	if err != nil {
+		return err
+	}
+	w, p, err := launch(false, "open")
+	if err != nil {
+		return err
+	}
+	defer windows.CloseHandle(p)
+	_, err = w.Write(b)
+	w.Close()
+	if err != nil {
+		return err
+	}
+	// Still busy after this long means Windows found it and it is slow to start.
+	if ev, err := windows.WaitForSingleObject(p, 10000); err != nil || ev != windows.WAIT_OBJECT_0 {
+		return err
+	}
+	var code uint32
+	if err := windows.GetExitCodeProcess(p, &code); err != nil {
+		return err
+	}
+	if code != 0 {
+		return fmt.Errorf("the laptop could not find %q; try a program name like excel, or a website", t[0].Value)
+	}
+	return nil
+}
 
 func (s *service) RunRoutine(r core.Routine) bool {
 	s.stayAwake(time.Duration(r.KeepAwakeMin) * time.Minute)
