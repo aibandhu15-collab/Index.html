@@ -6,6 +6,8 @@ The phone and laptop talk directly to each other. No internet, account or cloud 
 **Status:** new. The lock-screen part has been tested in a simulator, not yet on a real Windows lock screen.
 Your PIN and password keep working as before, so you always have another way in.
 
+**Download:** [LaptopUnlock.exe](https://github.com/aibandhu15-collab/Index.html/raw/claude/sweet-clarke-9zsba8/download/LaptopUnlock.exe) for the laptop, [LaptopUnlock.apk](https://github.com/aibandhu15-collab/Index.html/raw/claude/sweet-clarke-9zsba8/download/LaptopUnlock.apk) for the phone.
+
 ## What it does
 
 - **Fingerprint unlock.** Open the app beside the locked laptop and touch the sensor.
